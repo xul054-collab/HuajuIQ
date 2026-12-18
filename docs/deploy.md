@@ -21,7 +21,7 @@ Streamlit Community Cloud 的服务器重启或重新部署时会清空硬盘。
 ## 步骤
 
 1. GitHub 新建仓库，上传本项目（`.gitignore` 已排除 `.env`、`data/raw/`、数据库、`userdata/` 等）。
-2. 打开 https://share.streamlit.io ，用 GitHub 登录 → **Create app** → 选仓库、分支 `main`、主文件 `app.py`。
+2. 打开 https://share.streamlit.io ，用 GitHub 登录 → **Create app** → 选仓库、分支 `main`。主文件：演示版填 `app.py`，试用版填 `trial_app.py`（Streamlit 规定同一仓库 + 分支 + 主文件只能部署一个网站，所以两个网站用不同的入口文件）。
 3. **Advanced settings**：Python 选 3.12；Secrets 填上表对应的内容 → **Deploy**。
 4. 第二个网站：再 **Create app** 一次，同一个仓库，换一个网址，填另一组 Secrets。
 
