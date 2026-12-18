@@ -1,0 +1,355 @@
+createOrReplace
+
+	ref table '_度量值'
+
+		measure '销售额' = ```
+				SUM ( fact_sales[net_amount] )
+				```
+			formatString: "#,0"
+			displayFolder: 1 销售
+
+		measure '原价金额' = ```
+				SUM ( fact_sales[gross_amount] )
+				```
+			formatString: "#,0"
+			displayFolder: 1 销售
+
+		measure '折扣率' = ```
+				DIVIDE ( SUM ( fact_sales[discount_amount] ), [原价金额] )
+				```
+			formatString: "0.0%"
+			displayFolder: 1 销售
+
+		measure '销量' = ```
+				SUM ( fact_sales[quantity] )
+				```
+			formatString: "#,0.00"
+			displayFolder: 1 销售
+
+		measure '门店日销售额' = ```
+				SUM ( fact_store_day[net_amount] )
+				```
+			formatString: "#,0"
+			displayFolder: 1 销售
+
+		measure '小票数' = ```
+				SUM ( fact_store_day[tickets] )
+				```
+			formatString: "#,0"
+			displayFolder: 1 销售
+
+		measure '客单价' = ```
+				DIVIDE ( [门店日销售额], [小票数] )
+				```
+			formatString: "#,0.00"
+			displayFolder: 1 销售
+
+		measure '外卖占比' = ```
+				DIVIDE ( SUM ( fact_store_day[takeaway_amount] ), [门店日销售额] )
+				```
+			formatString: "0.0%"
+			displayFolder: 1 销售
+
+		measure '销售额 7日移动平均' = ```
+				AVERAGEX (
+				    DATESINPERIOD ( dim_date[date_key], MAX ( dim_date[date_key] ), -7, DAY ),
+				    [门店日销售额]
+				)
+				```
+			formatString: "#,0"
+			displayFolder: 1 销售
+
+		measure '销售额 年初至今' = ```
+				TOTALYTD ( [销售额], dim_date[date_key] )
+				```
+			formatString: "#,0"
+			displayFolder: 1 销售
+
+		measure '门店日销售额 上期' = ```
+				VAR t = SELECTEDVALUE ( dim_period[period_type] )
+				VAR n = SELECTEDVALUE ( dim_period[period_seq] )
+				RETURN
+				    IF (
+				        NOT ISBLANK ( n ),
+				        CALCULATE ( [门店日销售额], REMOVEFILTERS ( dim_period ), dim_period[period_type] = t, dim_period[period_seq] = n - 1 ),
+				        CALCULATE ( [门店日销售额], DATEADD ( dim_date[date_key], -1, MONTH ) )
+				    )
+				```
+			formatString: "#,0"
+			displayFolder: 1 销售
+
+		measure '门店日销售额 环比' = ```
+				DIVIDE ( [门店日销售额] - [门店日销售额 上期], [门店日销售额 上期] )
+				```
+			formatString: "0.0%"
+			displayFolder: 1 销售
+
+		measure '_报告类型' = ```
+				SELECTEDVALUE ( dim_period[period_type] )
+				```
+			isHidden
+			displayFolder: 0 报告期间
+
+		measure '当前期间' = ```
+				SWITCH (
+				    TRUE (),
+				    HASONEVALUE ( dim_period[period_key] ), SELECTEDVALUE ( dim_period[period_key] ),
+				    ISEMPTY ( VALUES ( dim_period[period_key] ) ), "请重新选择期间",
+				    "全部期间"
+				)
+				```
+			displayFolder: 0 报告期间
+
+		measure '损益提示' = ```
+				IF ( [_报告类型] = "周报", "周报只看收银销售额；收入、毛利、费用来自月度经营报表，请切换到月报或季报查看。" )
+				```
+			displayFolder: 0 报告期间
+
+		measure '收入' = ```
+				IF ( [_报告类型] = "周报", BLANK (), SUM ( fact_store_month[revenue] ) )
+				```
+			formatString: "#,0"
+			displayFolder: 2 损益
+
+		measure '毛利' = ```
+				IF ( [_报告类型] = "周报", BLANK (), SUM ( fact_store_month[gross_profit] ) )
+				```
+			formatString: "#,0"
+			displayFolder: 2 损益
+
+		measure '毛利率' = ```
+				DIVIDE ( [毛利], [收入] )
+				```
+			formatString: "0.0%"
+			displayFolder: 2 损益
+
+		measure '经营费用' = ```
+				IF ( [_报告类型] = "周报", BLANK (), SUM ( fact_store_month[opex] ) )
+				```
+			formatString: "#,0"
+			displayFolder: 2 损益
+
+		measure '经营利润' = ```
+				IF ( [_报告类型] = "周报", BLANK (), SUM ( fact_store_month[operating_profit] ) )
+				```
+			formatString: "#,0"
+			displayFolder: 2 损益
+
+		measure '经营利润率' = ```
+				DIVIDE ( [经营利润], [收入] )
+				```
+			formatString: "0.0%"
+			displayFolder: 2 损益
+
+		measure '人工占比' = ```
+				DIVIDE ( SUM ( fact_store_month[labor] ), [收入] )
+				```
+			formatString: "0.0%"
+			displayFolder: 2 损益
+
+		measure '房租占比' = ```
+				DIVIDE ( SUM ( fact_store_month[rent] ), [收入] )
+				```
+			formatString: "0.0%"
+			displayFolder: 2 损益
+
+		measure '收入 上期' = ```
+				VAR t = SELECTEDVALUE ( dim_period[period_type] )
+				VAR n = SELECTEDVALUE ( dim_period[period_seq] )
+				RETURN
+				    IF (
+				        NOT ISBLANK ( n ),
+				        CALCULATE ( [收入], REMOVEFILTERS ( dim_period ), dim_period[period_type] = t, dim_period[period_seq] = n - 1 ),
+				        CALCULATE ( [收入], DATEADD ( dim_date[date_key], -1, MONTH ) )
+				    )
+				```
+			formatString: "#,0"
+			displayFolder: 2 损益
+
+		measure '收入 环比' = ```
+				DIVIDE ( [收入] - [收入 上期], [收入 上期] )
+				```
+			formatString: "0.0%"
+			displayFolder: 2 损益
+
+		measure '毛利率 上期' = ```
+				VAR t = SELECTEDVALUE ( dim_period[period_type] )
+				VAR n = SELECTEDVALUE ( dim_period[period_seq] )
+				RETURN
+				    IF (
+				        NOT ISBLANK ( n ),
+				        CALCULATE ( [毛利率], REMOVEFILTERS ( dim_period ), dim_period[period_type] = t, dim_period[period_seq] = n - 1 ),
+				        CALCULATE ( [毛利率], DATEADD ( dim_date[date_key], -1, MONTH ) )
+				    )
+				```
+			formatString: "0.0%"
+			displayFolder: 2 损益
+
+		measure '毛利率 变化' = ```
+				[毛利率] - [毛利率 上期]
+				```
+			formatString: "0.0%"
+			displayFolder: 2 损益
+
+		measure '经营利润 上期' = ```
+				VAR t = SELECTEDVALUE ( dim_period[period_type] )
+				VAR n = SELECTEDVALUE ( dim_period[period_seq] )
+				RETURN
+				    IF (
+				        NOT ISBLANK ( n ),
+				        CALCULATE ( [经营利润], REMOVEFILTERS ( dim_period ), dim_period[period_type] = t, dim_period[period_seq] = n - 1 ),
+				        CALCULATE ( [经营利润], DATEADD ( dim_date[date_key], -1, MONTH ) )
+				    )
+				```
+			formatString: "#,0"
+			displayFolder: 2 损益
+
+		measure '经营费用 上期' = ```
+				VAR t = SELECTEDVALUE ( dim_period[period_type] )
+				VAR n = SELECTEDVALUE ( dim_period[period_seq] )
+				RETURN
+				    IF (
+				        NOT ISBLANK ( n ),
+				        CALCULATE ( [经营费用], REMOVEFILTERS ( dim_period ), dim_period[period_type] = t, dim_period[period_seq] = n - 1 ),
+				        CALCULATE ( [经营费用], DATEADD ( dim_date[date_key], -1, MONTH ) )
+				    )
+				```
+			formatString: "#,0"
+			displayFolder: 2 损益
+
+		measure '收入增长利润下降' = ```
+				IF ( [收入] > [收入 上期] && [经营利润] < [经营利润 上期], "⚠ 收入增长但利润下降" )
+				```
+			displayFolder: 2 损益
+
+		measure '利润变化' = ```
+				[经营利润] - [经营利润 上期]
+				```
+			formatString: "#,0"
+			displayFolder: 2 损益
+
+		measure '利润桥 收入影响' = ```
+				( [收入] - [收入 上期] ) * [毛利率 上期]
+				```
+			formatString: "#,0"
+			displayFolder: 2 损益
+
+		measure '利润桥 毛利率影响' = ```
+				[收入] * ( [毛利率] - [毛利率 上期] )
+				```
+			formatString: "#,0"
+			displayFolder: 2 损益
+
+		measure '利润桥 费用影响' = ```
+				- ( [经营费用] - [经营费用 上期] )
+				```
+			formatString: "#,0"
+			displayFolder: 2 损益
+
+		measure '门店利润排名' = ```
+				IF (
+				    HASONEVALUE ( dim_store[store_name] ) && NOT ISBLANK ( [经营利润] ),
+				    RANKX (
+				        FILTER ( ALLSELECTED ( dim_store[store_name] ), NOT ISBLANK ( [经营利润] ) ),
+				        [经营利润], , DESC, DENSE
+				    )
+				)
+				```
+			formatString: "#,0"
+			displayFolder: 2 损益
+
+		measure '商品销售额占比' = ```
+				DIVIDE ( [销售额], CALCULATE ( [销售额], ALLSELECTED ( dim_product ) ) )
+				```
+			formatString: "0.0%"
+			displayFolder: 3 商品
+
+		measure '商品累计占比' = ```
+				VAR cur = [销售额]
+				VAR total = CALCULATE ( [销售额], ALLSELECTED ( dim_product ) )
+				VAR cum =
+				    SUMX (
+				        FILTER ( ALLSELECTED ( dim_product[product_name] ), CALCULATE ( [销售额] ) >= cur ),
+				        CALCULATE ( [销售额] )
+				    )
+				RETURN
+				    IF ( NOT ISBLANK ( cur ), DIVIDE ( cum, total ) )
+				```
+			formatString: "0.0%"
+			displayFolder: 3 商品
+
+		measure 'ABC分类' = ```
+				VAR cum_before = [商品累计占比] - [商品销售额占比]
+				RETURN
+				    IF (
+				        NOT ISBLANK ( [销售额] ),
+				        SWITCH ( TRUE (), cum_before < 0.7, "A", cum_before < 0.9, "B", "C" )
+				    )
+				```
+			displayFolder: 3 商品
+
+		measure '会员数' = ```
+				DISTINCTCOUNT ( fact_member_month[member_key] )
+				```
+			formatString: "#,0"
+			displayFolder: 4 会员
+
+		measure '会员消费额' = ```
+				SUM ( fact_member_month[net_amount] )
+				```
+			formatString: "#,0"
+			displayFolder: 4 会员
+
+		measure '人均会员消费' = ```
+				DIVIDE ( [会员消费额], [会员数] )
+				```
+			formatString: "#,0.00"
+			displayFolder: 4 会员
+
+		measure '留存率' = ```
+				DIVIDE ( [会员数], CALCULATE ( [会员数], fact_member_month[第几个月] = 0 ) )
+				```
+			formatString: "0.0%"
+			displayFolder: 4 会员
+
+		measure '预测销售额' = ```
+				SUM ( fact_forecast[forecast_amount] )
+				```
+			formatString: "#,0"
+			displayFolder: 5 预测与预警
+
+		measure '最近7天实际' = ```
+				VAR lastDay = CALCULATE ( MAX ( fact_store_day[date_key] ), REMOVEFILTERS ( dim_date ) )
+				RETURN
+				    CALCULATE ( [门店日销售额], DATESBETWEEN ( dim_date[date_key], lastDay - 6, lastDay ) )
+				```
+			formatString: "#,0"
+			displayFolder: 5 预测与预警
+
+		measure '预测 vs 最近7天' = ```
+				DIVIDE ( [预测销售额] - [最近7天实际], [最近7天实际] )
+				```
+			formatString: "0.0%"
+			displayFolder: 5 预测与预警
+
+		measure '预警数' = ```
+				COUNTROWS ( fact_alert )
+				```
+			formatString: "#,0"
+			displayFolder: 5 预测与预警
+
+		measure '高级预警数' = ```
+				CALCULATE ( [预警数], fact_alert[severity] = "High" )
+				```
+			formatString: "#,0"
+			displayFolder: 5 预测与预警
+
+		measure '预警颜色' = ```
+				SWITCH (
+				    SELECTEDVALUE ( fact_alert[severity] ),
+				    "High", "#B71C1C",
+				    "Mid", "#EF6C00",
+				    "Low", "#2E7D32"
+				)
+				```
+			displayFolder: 5 预测与预警

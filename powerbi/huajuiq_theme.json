@@ -1,0 +1,44 @@
+{
+  "name": "HuajuIQ",
+  "dataColors": [
+    "#257de0",
+    "#f47230",
+    "#00b894",
+    "#f2a600",
+    "#ee7fac",
+    "#008a17",
+    "#6a4ce2",
+    "#ec4647"
+  ],
+  "good": "#008a17",
+  "neutral": "#f2a600",
+  "bad": "#ec4647",
+  "maximum": "#257de0",
+  "center": "#f2f2f2",
+  "minimum": "#ffffff",
+  "background": "#ffffff",
+  "foreground": "#252423",
+  "tableAccent": "#257de0",
+  "textClasses": {
+    "callout": {
+      "fontSize": 28,
+      "fontFace": "Microsoft YaHei UI",
+      "color": "#252423"
+    },
+    "title": {
+      "fontSize": 13,
+      "fontFace": "Microsoft YaHei UI",
+      "color": "#252423"
+    },
+    "header": {
+      "fontSize": 12,
+      "fontFace": "Microsoft YaHei UI",
+      "color": "#252423"
+    },
+    "label": {
+      "fontSize": 10,
+      "fontFace": "Microsoft YaHei UI",
+      "color": "#666666"
+    }
+  }
+}

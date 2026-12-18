@@ -1,0 +1,225 @@
+// HuajuIQ DAX 度量值
+// 用法：在 Power BI 里新建一张空表 _度量值（主页 → 输入数据 → 直接确定），
+//       然后在这张表上“新建度量值”，把下面每一段（度量值名称 = 公式）逐个粘贴进去。
+// 说明：所有比率都用 DIVIDE，分母为 0 时返回空值而不是报错。
+
+// ---------------- 销售（收银流水口径，日粒度）----------------
+销售额 = SUM ( fact_sales[net_amount] )
+
+原价金额 = SUM ( fact_sales[gross_amount] )
+
+折扣率 = DIVIDE ( SUM ( fact_sales[discount_amount] ), [原价金额] )
+
+销量 = SUM ( fact_sales[quantity] )
+
+门店日销售额 = SUM ( fact_store_day[net_amount] )
+
+小票数 = SUM ( fact_store_day[tickets] )
+
+// 客单价不能从商品粒度加总：用门店日汇总的销售额 ÷ 小票数
+客单价 = DIVIDE ( [门店日销售额], [小票数] )
+
+外卖占比 = DIVIDE ( SUM ( fact_store_day[takeaway_amount] ), [门店日销售额] )
+
+// 7 日移动平均：以当前日期为终点往前 7 天
+销售额 7日移动平均 =
+AVERAGEX (
+    DATESINPERIOD ( dim_date[date_key], MAX ( dim_date[date_key] ), -7, DAY ),
+    [门店日销售额]
+)
+
+销售额 年初至今 = TOTALYTD ( [销售额], dim_date[date_key] )
+
+// 上期 / 环比：配合下面的“报告期间”切片器使用
+门店日销售额 上期 = 
+VAR t = SELECTEDVALUE ( dim_period[period_type] )
+VAR n = SELECTEDVALUE ( dim_period[period_seq] )
+RETURN
+    IF (
+        NOT ISBLANK ( n ),
+        // 选了某一期：同类型的前一期
+        CALCULATE ( [门店日销售额], REMOVEFILTERS ( dim_period ), dim_period[period_type] = t, dim_period[period_seq] = n - 1 ),
+        // 没选期间（例如按月份做行的表格）：上个月
+        CALCULATE ( [门店日销售额], DATEADD ( dim_date[date_key], -1, MONTH ) )
+    )
+
+门店日销售额 环比 = DIVIDE ( [门店日销售额] - [门店日销售额 上期], [门店日销售额 上期] )
+
+// ---------------- 报告期间（周报 / 月报 / 季报）----------------
+// 页面上放两个切片器：dim_period[period_type]（周报 / 月报 / 季报，单选）和 dim_period[period_key]（哪一期，单选）。
+// 选中一期 → 通过桥表 bridge_period_date 筛选出这一期的日期 → 所有度量值自动只算这一期。
+// “上期” = 同一类型的前一期（周报的上一周、月报的上个月、季报的上个季度）。
+_报告类型 = SELECTEDVALUE ( dim_period[period_type] )
+
+// 卡片上显示当前看的是哪一期；切换了报告类型但还没重新选期间时给出提示
+当前期间 =
+SWITCH (
+    TRUE (),
+    HASONEVALUE ( dim_period[period_key] ), SELECTEDVALUE ( dim_period[period_key] ),
+    ISEMPTY ( VALUES ( dim_period[period_key] ) ), "请重新选择期间",
+    "全部期间"
+)
+
+// 周报没有损益：经营报表是按月出的，拆不到周
+损益提示 =
+IF ( [_报告类型] = "周报", "周报只看收银销售额；收入、毛利、费用来自月度经营报表，请切换到月报或季报查看。" )
+
+// ---------------- 损益（经营报表口径，月粒度；周报下显示为空）----------------
+收入 = IF ( [_报告类型] = "周报", BLANK (), SUM ( fact_store_month[revenue] ) )
+
+毛利 = IF ( [_报告类型] = "周报", BLANK (), SUM ( fact_store_month[gross_profit] ) )
+
+毛利率 = DIVIDE ( [毛利], [收入] )
+
+经营费用 = IF ( [_报告类型] = "周报", BLANK (), SUM ( fact_store_month[opex] ) )
+
+经营利润 = IF ( [_报告类型] = "周报", BLANK (), SUM ( fact_store_month[operating_profit] ) )
+
+经营利润率 = DIVIDE ( [经营利润], [收入] )
+
+人工占比 = DIVIDE ( SUM ( fact_store_month[labor] ), [收入] )
+
+房租占比 = DIVIDE ( SUM ( fact_store_month[rent] ), [收入] )
+
+收入 上期 = 
+VAR t = SELECTEDVALUE ( dim_period[period_type] )
+VAR n = SELECTEDVALUE ( dim_period[period_seq] )
+RETURN
+    IF (
+        NOT ISBLANK ( n ),
+        // 选了某一期：同类型的前一期
+        CALCULATE ( [收入], REMOVEFILTERS ( dim_period ), dim_period[period_type] = t, dim_period[period_seq] = n - 1 ),
+        // 没选期间（例如按月份做行的表格）：上个月
+        CALCULATE ( [收入], DATEADD ( dim_date[date_key], -1, MONTH ) )
+    )
+
+收入 环比 = DIVIDE ( [收入] - [收入 上期], [收入 上期] )
+
+毛利率 上期 = 
+VAR t = SELECTEDVALUE ( dim_period[period_type] )
+VAR n = SELECTEDVALUE ( dim_period[period_seq] )
+RETURN
+    IF (
+        NOT ISBLANK ( n ),
+        // 选了某一期：同类型的前一期
+        CALCULATE ( [毛利率], REMOVEFILTERS ( dim_period ), dim_period[period_type] = t, dim_period[period_seq] = n - 1 ),
+        // 没选期间（例如按月份做行的表格）：上个月
+        CALCULATE ( [毛利率], DATEADD ( dim_date[date_key], -1, MONTH ) )
+    )
+
+// 单位是“百分点”：0.05 表示上升 5 个百分点
+毛利率 变化 = [毛利率] - [毛利率 上期]
+
+经营利润 上期 = 
+VAR t = SELECTEDVALUE ( dim_period[period_type] )
+VAR n = SELECTEDVALUE ( dim_period[period_seq] )
+RETURN
+    IF (
+        NOT ISBLANK ( n ),
+        // 选了某一期：同类型的前一期
+        CALCULATE ( [经营利润], REMOVEFILTERS ( dim_period ), dim_period[period_type] = t, dim_period[period_seq] = n - 1 ),
+        // 没选期间（例如按月份做行的表格）：上个月
+        CALCULATE ( [经营利润], DATEADD ( dim_date[date_key], -1, MONTH ) )
+    )
+
+经营费用 上期 = 
+VAR t = SELECTEDVALUE ( dim_period[period_type] )
+VAR n = SELECTEDVALUE ( dim_period[period_seq] )
+RETURN
+    IF (
+        NOT ISBLANK ( n ),
+        // 选了某一期：同类型的前一期
+        CALCULATE ( [经营费用], REMOVEFILTERS ( dim_period ), dim_period[period_type] = t, dim_period[period_seq] = n - 1 ),
+        // 没选期间（例如按月份做行的表格）：上个月
+        CALCULATE ( [经营费用], DATEADD ( dim_date[date_key], -1, MONTH ) )
+    )
+
+// 收入增长、利润却下降时显示提示（放在表格或卡片里）
+收入增长利润下降 =
+IF ( [收入] > [收入 上期] && [经营利润] < [经营利润 上期], "⚠ 收入增长但利润下降" )
+
+// 利润桥：利润变化 = 收入影响 + 毛利率影响 + 费用影响（三项相加等于利润变化）
+利润变化 = [经营利润] - [经营利润 上期]
+
+利润桥 收入影响 = ( [收入] - [收入 上期] ) * [毛利率 上期]
+
+利润桥 毛利率影响 = [收入] * ( [毛利率] - [毛利率 上期] )
+
+利润桥 费用影响 = - ( [经营费用] - [经营费用 上期] )
+
+门店利润排名 =
+IF (
+    // 空白门店（事实表里没有匹配的维度行）不参与排名
+    HASONEVALUE ( dim_store[store_name] ) && NOT ISBLANK ( [经营利润] ),
+    RANKX (
+        FILTER ( ALLSELECTED ( dim_store[store_name] ), NOT ISBLANK ( [经营利润] ) ),
+        [经营利润], , DESC, DENSE
+    )
+)
+
+// ---------------- 商品 ABC（帕累托）----------------
+商品销售额占比 = DIVIDE ( [销售额], CALCULATE ( [销售额], ALLSELECTED ( dim_product ) ) )
+
+// 销售额不低于当前商品的所有商品的销售额合计 ÷ 全部销售额
+商品累计占比 =
+VAR cur = [销售额]
+VAR total = CALCULATE ( [销售额], ALLSELECTED ( dim_product ) )
+VAR cum =
+    SUMX (
+        FILTER ( ALLSELECTED ( dim_product[product_name] ), CALCULATE ( [销售额] ) >= cur ),
+        CALCULATE ( [销售额] )
+    )
+RETURN
+    IF ( NOT ISBLANK ( cur ), DIVIDE ( cum, total ) )
+
+// 进入该商品之前的累计占比 < 70% 为 A，< 90% 为 B，其余为 C（和 SQL、Python 版规则一致）
+ABC分类 =
+// 变量不能叫 before：它是 DAX 的保留字
+VAR cum_before = [商品累计占比] - [商品销售额占比]
+RETURN
+    IF (
+        NOT ISBLANK ( [销售额] ),
+        SWITCH ( TRUE (), cum_before < 0.7, "A", cum_before < 0.9, "B", "C" )
+    )
+
+// ---------------- 会员（需要会员消费数据）----------------
+会员数 = DISTINCTCOUNT ( fact_member_month[member_key] )
+
+会员消费额 = SUM ( fact_member_month[net_amount] )
+
+人均会员消费 = DIVIDE ( [会员消费额], [会员数] )
+
+// 留存率：配合下面两个“计算列”使用，矩阵的行 = 首次消费月，列 = 第几个月
+留存率 = DIVIDE ( [会员数], CALCULATE ( [会员数], fact_member_month[第几个月] = 0 ) )
+
+// ---------------- 预测与预警 ----------------
+预测销售额 = SUM ( fact_forecast[forecast_amount] )
+
+最近7天实际 =
+VAR lastDay = CALCULATE ( MAX ( fact_store_day[date_key] ), REMOVEFILTERS ( dim_date ) )
+RETURN
+    CALCULATE ( [门店日销售额], DATESBETWEEN ( dim_date[date_key], lastDay - 6, lastDay ) )
+
+预测 vs 最近7天 = DIVIDE ( [预测销售额] - [最近7天实际], [最近7天实际] )
+
+预警数 = COUNTROWS ( fact_alert )
+
+高级预警数 = CALCULATE ( [预警数], fact_alert[severity] = "High" )
+
+// 预警等级颜色：表格 → 单元格元素 → 背景色 → 格式样式“字段值” → 选这个度量值（字体设成白色）
+预警颜色 =
+SWITCH (
+    SELECTEDVALUE ( fact_alert[severity] ),
+    "High", "#B71C1C",
+    "Mid", "#EF6C00",
+    "Low", "#2E7D32"
+)
+
+
+// ================= 计算列（不是度量值）=================
+// 在 fact_member_month 表上“新建列”，分别粘贴：
+//
+// 首次消费月 =
+// CALCULATE ( MIN ( fact_member_month[month_date] ), ALLEXCEPT ( fact_member_month, fact_member_month[member_key] ) )
+//
+// 第几个月 = DATEDIFF ( fact_member_month[首次消费月], fact_member_month[month_date], MONTH )

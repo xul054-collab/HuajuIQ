@@ -1,0 +1,6 @@
+﻿table,issue,rows
+sales,完全重复行,25
+sales,日期格式为 YYYY/MM/DD,366
+sales,门店ID 小写/含空格,183
+products,单位写成“公斤”,2
+expenses,金额缺失,3

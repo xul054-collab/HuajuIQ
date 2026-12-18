@@ -1,0 +1,31 @@
+# 虚拟环境与缓存
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.idea/
+
+# 密钥
+.env
+
+# 真实数据永远不进入仓库
+data/raw/*
+!data/raw/.gitkeep
+
+# 数据库与生成物（可随时用脚本重建）
+database/*.db
+data/synthetic/raw_export/
+data/processed/*
+!data/processed/.gitkeep
+outputs/*
+!outputs/.gitkeep
+
+# 测试上传用的文件（含真实数据副本）
+测试上传文件/
+
+# 示例企业数据（由 src/sample_company.py 生成）
+samples/
+
+# 空白上传版的账号和账号数据
+userdata/
