@@ -32,3 +32,14 @@ Streamlit Community Cloud 的服务器重启或重新部署时会清空硬盘。
 - 真实数据（`data/raw/`、`*.db`、`.env`）永远不进仓库；上传前在 GitHub Desktop 的变更列表里确认没有这些文件。
 - Neon 连接地址只填在 Streamlit 的 Secrets 里，不写进代码。
 - `HUAJUIQ_ALLOW_LOCAL_FOLDER` 不要在服务器上打开。
+
+## 防止网站休眠
+
+Streamlit Community Cloud 的网站 12 小时没人访问会休眠。`.github/workflows/keep_awake.yml` 每 4 小时运行一次
+`scripts/keep_awake.py`：用 Playwright（真浏览器）打开两个网站，休眠时自动点唤醒按钮，并确认页面加载出来。
+普通的网页请求或空提交都不算访问，所以必须用浏览器。
+
+- 手动运行：GitHub 仓库 → Actions → Keep sites awake → Run workflow
+- 某次运行失败（标红）时 GitHub 会发邮件；打开那次运行看日志里的 FAIL 行
+- 仓库长期没有更新时，GitHub 可能自动停用定时任务：Actions 页面出现提示时点 Enable workflow 重新启用
+- 改了网站地址时，同步修改 `scripts/keep_awake.py` 里的 `SITES`

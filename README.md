@@ -11,7 +11,7 @@
 | 演示版 | https://huajuiq-demo.streamlit.app | 打开就有数据（程序生成的模拟数据 + 虚构示例企业），可以浏览全部看板 |
 | 试用版 | https://huajuiq-trial.streamlit.app | 注册账号或用访客模式，上传自己的门店 Excel 进行分析；账号连续 30 天未登录自动删除 |
 
-> 两个网站都部署在 Streamlit Community Cloud 的免费空间，一段时间没人访问会休眠，再次打开需要等待约 1 分钟。
+> 两个网站部署在 Streamlit Community Cloud 的免费空间。仓库里的定时任务（`.github/workflows/keep_awake.yml`）每 4 小时用浏览器访问一次两个网站，防止它们因无人访问而休眠。
 > 请不要在试用版上传含个人信息或未经授权的公司数据。
 
 ## 项目进度
