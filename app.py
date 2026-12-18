@@ -18,15 +18,15 @@ if config.UPLOAD_ONLY:
     config.use_session_dir(who.data_dir)
     persist.sync(who)                           # 云端网站：服务器重启后从数据库恢复数据；有新上传就存回去
     sidebar(who)
-elif config.DEMO_MODE and not (config.DB_PATH.exists() and config.REAL_DB_PATH.exists()):
-    from src.demo_setup import ensure_demo_data
-    with st.status("第一次启动，正在准备演示数据（约 30–60 秒）…", expanded=True) as status:
-        ensure_demo_data(status.write)
-        status.update(label="演示数据已准备好", state="complete")
-elif not config.DB_PATH.exists():
-    from src import pipeline
-    with st.spinner("第一次启动，正在生成模拟数据（约 10 秒）…"):
-        pipeline.main()
+else:
+    from src.demo_setup import demo_ready, ensure_demo_data, ensure_sim_data
+    if config.DEMO_MODE and not demo_ready():
+        with st.status("第一次启动，正在准备演示数据（约 1–2 分钟）…", expanded=True) as status:
+            ensure_demo_data(status.write)        # 多个访客同时打开时只生成一次，其他人等待
+            status.update(label="演示数据已准备好", state="complete")
+    elif not config.DEMO_MODE and not config.DB_PATH.exists():
+        with st.spinner("第一次启动，正在生成模拟数据（约 10 秒）…"):
+            ensure_sim_data()
 
 nav = st.navigation([
     st.Page("pages/0_经营概览.py", title="经营概览", default=True),

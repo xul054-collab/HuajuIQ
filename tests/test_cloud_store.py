@@ -126,3 +126,28 @@ def test_postgres_accounts_and_packages(tmp_path, monkeypatch):
         import psycopg
         with psycopg.connect(os.environ["HUAJUIQ_PG_TEST_URL"], autocommit=True) as con:
             con.execute("DROP SCHEMA IF EXISTS site_test CASCADE")
+
+
+def test_demo_data_built_once_when_sessions_start_together(tmp_path, monkeypatch):
+    """网站刚上线时两个访客同时打开：演示数据只生成一次；中途失败不留“已完成”标记。"""
+    import threading
+    from src import demo_setup
+    calls = []
+
+    def slow_build(say):
+        calls.append(1)
+        time.sleep(0.3)
+    monkeypatch.setattr(demo_setup, "READY_MARK", tmp_path / ".demo_ready")
+    monkeypatch.setattr(demo_setup, "_build_demo", slow_build)
+    ts = [threading.Thread(target=demo_setup.ensure_demo_data, args=(lambda *a: None,)) for _ in range(3)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert calls == [1] and demo_setup.demo_ready()
+
+    monkeypatch.setattr(demo_setup, "READY_MARK", tmp_path / ".demo_ready2")
+    monkeypatch.setattr(demo_setup, "_build_demo", lambda say: (_ for _ in ()).throw(RuntimeError("boom")))
+    with pytest.raises(RuntimeError):
+        demo_setup.ensure_demo_data()
+    assert not demo_setup.demo_ready()
